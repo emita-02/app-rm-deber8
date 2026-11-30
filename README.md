@@ -1,56 +1,122 @@
-# Welcome to your Expo app 👋
+# Regalos Mágicos
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App móvil (Expo / React Native / TypeScript) para desayunos y regalos sorpresa personalizados. Incluye catálogo, favoritos, detalle de producto y chat en tiempo real entre cliente y vendedora.
 
-## Get started
+## Flujos
 
-1. Install dependencies
+- **Cliente**: catálogo con búsqueda y categorías, pestaña de favoritos, detalle de regalo y botón «Chatear sobre este regalo». Icono de chat en la esquina superior de la bandeja.
+- **Vendedora**: bandeja de conversaciones estilo WhatsApp con el producto consultado y chat en tiempo real.
 
-   ```bash
-   npm install
-   ```
+## Arquitectura
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```
+src/
+  domain/        entidades, contratos de repositorio y casos de uso (sin backend)
+  data/          datasources (Supabase, demo local, stub Appwrite), mappers y repositorios
+  presentation/  componentes, hooks, pantallas, tema y utilidades
+  di/container.ts  único punto de inyección de dependencias
+app/             rutas de Expo Router (solo delgadas capas de navegación)
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+La migración de Realtime de Supabase a Appwrite no requiere tocar casos de uso ni UI: se implementa `ChatDatasource` y se selecciona en `src/di/container.ts`. Ya existe un stub (`AppwriteChatRealtimeDatasource`) que documenta el contrato.
 
-### Other setup steps
+## Ejecutar
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+El proyecto usa `package-lock.json`, por lo que los comandos usan `npx` (no `bunx`).
 
-## Learn more
+```bash
+npm install
+cp .env.example .env
+npx expo start
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Verificación antes de entregar:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```bash
+npx tsc --noEmit
+npm run lint
+npx expo-doctor
+```
 
-## Join the community
+## Configuración
 
-Join our community of developers creating universal apps.
+Copia `.env.example` a `.env` y completa:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+| Variable | Descripción |
+| --- | --- |
+| `EXPO_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase. |
+| `EXPO_PUBLIC_SUPABASE_KEY` | Publishable/anon key. También se aceptan `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`. |
+| `EXPO_PUBLIC_BACKEND_MODE` | `demo`, `supabase` o `appwrite`. Si no se define, se usa `supabase` cuando hay URL y clave. |
+| `EXPO_PUBLIC_CUSTOMER_ID` | Id del cliente de la sesión de ejemplo (por defecto `cliente-demo`). |
+| `EXPO_PUBLIC_VENDOR_ID` | Id de la vendedora de la sesión de ejemplo (por defecto `vendedor-demo`). |
+
+### Modo demostración
+
+El selector «Usar datos de ejemplo» de la pantalla de roles activa `demo`: catálogo, favoritos, conversaciones y mensajes en memoria con notificaciones instantáneas. Es útil cuando Supabase responde `401 {"code":"42501", ... "permission denied for table products"}` porque el rol `anon` no tiene permisos.
+
+### Tablas esperadas en Supabase
+
+El mapper tolera varios nombres de columnas, pero el esquema recomendado es:
+
+- `products`: `id`, `name`, `description`, `price`, `image_url`, `category`, `vendor_id`, `is_active`, `created_at`
+- `favorites`: `id`, `user_id` (o `customer_id`), `product_id`, `created_at`
+- `chat_conversations`: `id`, `customer_id`, `vendor_id`, `product_id`, `last_message`, `last_message_at`, `created_at`, `updated_at`
+- `chat_messages`: `id`, `conversation_id`, `sender_id`, `sender_role`, `content`, `read`, `created_at`
+
+Para desarrollo con el rol `anon` (sin Supabase Auth) puedes habilitar el acceso así:
+
+```sql
+-- Permisos base
+GRANT SELECT ON public.products TO anon;
+GRANT SELECT, INSERT, DELETE ON public.favorites TO anon;
+GRANT SELECT, INSERT, UPDATE ON public.chat_conversations TO anon;
+GRANT SELECT, INSERT, UPDATE ON public.chat_messages TO anon;
+
+-- RLS equivalente (solo para desarrollo / demo)
+ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_conversations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "products public read" ON public.products
+  FOR SELECT TO anon USING (is_active = true);
+CREATE POLICY "favorites anon read" ON public.favorites
+  FOR SELECT TO anon USING (true);
+CREATE POLICY "favorites anon insert" ON public.favorites
+  FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "favorites anon delete" ON public.favorites
+  FOR DELETE TO anon USING (true);
+CREATE POLICY "conversations anon read" ON public.chat_conversations
+  FOR SELECT TO anon USING (true);
+CREATE POLICY "conversations anon insert" ON public.chat_conversations
+  FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "conversations anon update" ON public.chat_conversations
+  FOR UPDATE TO anon USING (true) WITH CHECK (true);
+CREATE POLICY "messages anon read" ON public.chat_messages
+  FOR SELECT TO anon USING (true);
+CREATE POLICY "messages anon insert" ON public.chat_messages
+  FOR INSERT TO anon WITH CHECK (true);
+CREATE POLICY "messages anon update" ON public.chat_messages
+  FOR UPDATE TO anon USING (true) WITH CHECK (true);
+
+-- Realtime
+ALTER PUBLICATION supabase_realtime ADD TABLE public.chat_conversations;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.chat_messages;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.favorites;
+ALTER TABLE public.chat_conversations REPLICA IDENTITY FULL;
+ALTER TABLE public.chat_messages REPLICA IDENTITY FULL;
+```
+
+> Estas políticas son abiertas y sirven para desarrollo. En producción usa Supabase Auth y restringe cada política por `auth.uid()` o por el id de cliente/vendedora.
+
+## Builds y actualizaciones
+
+No hay carpetas `ios/` ni `android/` (Continuous Native Generation). Configura native en `app.json` y usa EAS:
+
+```bash
+npx eas-cli@latest build --profile development
+npx eas-cli@latest build
+npx eas-cli@latest update
+```
+
+Las fuentes (Playfair Display, Pacifico y Nunito) se cargan con `useFonts` en `app/_layout.tsx` y los iconos son Lucide personalizables desde `AppIcon`, sin emojis.

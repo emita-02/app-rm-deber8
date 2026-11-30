@@ -1,19 +1,39 @@
 import 'react-native-url-polyfill/auto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+/**
+ * @deprecated Usar siempre EXPO_PUBLIC_SUPABASE_URL y EXPO_PUBLIC_SUPABASE_KEY.
+ * Los dos alias se conservan solo para proyectos creados con `eas integrations:supabase:connect`.
+ */
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+const key =
+  process.env.EXPO_PUBLIC_SUPABASE_KEY ??
+  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  throw new Error(
-    'Faltan EXPO_PUBLIC_SUPABASE_URL o EXPO_PUBLIC_SUPABASE_ANON_KEY en el entorno.'
-  );
+export const supabaseConfigError: string | null =
+  url && key
+    ? null
+    : 'Faltan EXPO_PUBLIC_SUPABASE_URL o EXPO_PUBLIC_SUPABASE_KEY en el entorno.';
+
+export const supabaseClient: SupabaseClient | null =
+  url && key
+    ? createClient(url, key, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+        },
+        realtime: {
+          params: { eventsPerSecond: 10 },
+        },
+      })
+    : null;
+
+/** Confirma que el cliente esté listo antes de usarlo en un datasource. */
+export function requireSupabaseClient(): SupabaseClient {
+  if (!supabaseClient) {
+    throw new Error(supabaseConfigError ?? 'Cliente de Supabase no disponible.');
+  }
+  return supabaseClient;
 }
-
-export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
-  realtime: {
-    params: {
-      eventsPerSecond: 10,
-    },
-  },
-});

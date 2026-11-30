@@ -10,3 +10,6 @@ export const regalaMagicosColors = {
   borderSoft: '#e5dccb',
   onlineGreen: '#16a34a',
 } as const;
+
+/** Alias usado por los componentes; mantiene una única paleta declarada. */
+export const colors = regalaMagicosColors;
