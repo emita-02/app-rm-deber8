@@ -10,6 +10,8 @@ export class ConversationMapper {
       customerId: readString(row, ['customer_id', 'customerId', 'user_id']),
       vendorId: readString(row, ['vendor_id', 'vendorId', 'seller_id']),
       productId: readString(row, ['product_id', 'productId']),
+      customerName: readString(row, ['customer_name', 'customerName']) || undefined,
+      vendorName: readString(row, ['vendor_name', 'vendorName']) || undefined,
       product,
       lastMessage: readString(row, ['last_message', 'lastMessage']) || undefined,
       lastMessageAt: readDate(row, ['last_message_at', 'lastMessageAt', 'updated_at']),

@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 /**
@@ -20,8 +21,9 @@ export const supabaseClient: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
         auth: {
-          persistSession: false,
-          autoRefreshToken: false,
+          storage: AsyncStorage,
+          persistSession: true,
+          autoRefreshToken: true,
           detectSessionInUrl: false,
         },
         realtime: {

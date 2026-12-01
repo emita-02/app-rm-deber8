@@ -44,6 +44,21 @@ export class SupabaseChatDatasource implements ChatDatasource {
     return (data as DbRecord | null) ?? null;
   }
 
+  async selectProfileNames(userIds: string[]): Promise<Record<string, string>> {
+    const ids = [...new Set(userIds.filter(Boolean))];
+    if (ids.length === 0) return {};
+    const { data, error } = await requireSupabaseClient()
+      .from('profiles')
+      .select('id, full_name')
+      .in('id', ids);
+    throwIfError(error);
+    return Object.fromEntries(
+      toRecords(data)
+        .filter((row) => typeof row.id === 'string' && typeof row.full_name === 'string')
+        .map((row) => [row.id as string, row.full_name as string]),
+    );
+  }
+
   subscribeConversations(
     userId: string,
     role: UserRole,

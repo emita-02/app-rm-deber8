@@ -43,3 +43,6 @@ example
 /android
 
 .env
+
+export_context.js
+contexto_proyecto.md

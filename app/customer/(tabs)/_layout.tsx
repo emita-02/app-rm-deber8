@@ -27,7 +27,7 @@ export default function CustomerTabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Inicio',
+          title: 'Catálogo',
           tabBarIcon: ({ focused }) => (
             <AppIcon
               name="gift"
@@ -51,12 +51,12 @@ export default function CustomerTabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="chats"
+        name="profile"
         options={{
-          title: 'Chats',
+          title: 'Perfil',
           tabBarIcon: ({ focused }) => (
             <AppIcon
-              name="message-circle"
+              name="user-round"
               size={21}
               color={focused ? colors.accentBerry : colors.textSecondary}
             />

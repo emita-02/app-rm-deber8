@@ -17,8 +17,8 @@ interface ConversationRowProps {
 export function ConversationRow({ conversation, currentUser, onPress }: ConversationRowProps) {
   const isVendor = currentUser.role === 'vendor';
   const name = isVendor
-    ? personLabel(conversation.customerId, 'Cliente mágico')
-    : personLabel(conversation.vendorId, 'Vendedora mágica');
+    ? conversation.customerName ?? personLabel(conversation.customerId, 'Cliente mágico')
+    : conversation.vendorName ?? personLabel(conversation.vendorId, 'Vendedora mágica');
   const avatarColor = isVendor ? colors.blushSoft : colors.surface;
 
   return (

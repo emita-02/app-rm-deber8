@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,253,248,0.14)',
+    backgroundColor: colors.surface,
   },
   text: {
     ...typography.caption,

@@ -19,7 +19,6 @@ import { ListConversationsUseCase } from '@/domain/usecases/ListConversationsUse
 import { ListFavoritesUseCase } from '@/domain/usecases/ListFavoritesUseCase';
 import { ListMessagesUseCase } from '@/domain/usecases/ListMessagesUseCase';
 import { ListProductsUseCase } from '@/domain/usecases/ListProductsUseCase';
-import { LoginWithRoleUseCase } from '@/domain/usecases/LoginWithRoleUseCase';
 import { LogoutUseCase } from '@/domain/usecases/LogoutUseCase';
 import { ObserveConversationsUseCase } from '@/domain/usecases/ObserveConversationsUseCase';
 import { ObserveCurrentUserUseCase } from '@/domain/usecases/ObserveCurrentUserUseCase';
@@ -28,13 +27,26 @@ import { ObserveMessagesUseCase } from '@/domain/usecases/ObserveMessagesUseCase
 import { OpenConversationUseCase } from '@/domain/usecases/OpenConversationUseCase';
 import { SendMessageUseCase } from '@/domain/usecases/SendMessageUseCase';
 import { ToggleFavoriteUseCase } from '@/domain/usecases/ToggleFavoriteUseCase';
+import { SignInUseCase } from '@/domain/usecases/SignInUseCase';
+import { SignUpUseCase } from '@/domain/usecases/SignUpUseCase';
+import { ResetPasswordUseCase } from '@/domain/usecases/ResetPasswordUseCase';
+import { SetRecoverySessionUseCase } from '@/domain/usecases/SetRecoverySessionUseCase';
+import { UpdateFullNameUseCase } from '@/domain/usecases/UpdateFullNameUseCase';
+import { UpdatePasswordUseCase } from '@/domain/usecases/UpdatePasswordUseCase';
+import { ExchangeRecoveryCodeUseCase } from '@/domain/usecases/ExchangeRecoveryCodeUseCase';
 
 export type BackendMode = 'supabase' | 'demo' | 'appwrite';
 
 export interface Dependencies {
   getCurrentUser: GetCurrentUserUseCase;
   observeCurrentUser: ObserveCurrentUserUseCase;
-  loginWithRole: LoginWithRoleUseCase;
+  signIn: SignInUseCase;
+  signUp: SignUpUseCase;
+  resetPassword: ResetPasswordUseCase;
+  setRecoverySession: SetRecoverySessionUseCase;
+  exchangeRecoveryCode: ExchangeRecoveryCodeUseCase;
+  updateFullName: UpdateFullNameUseCase;
+  updatePassword: UpdatePasswordUseCase;
   logout: LogoutUseCase;
   listProducts: ListProductsUseCase;
   getProductById: GetProductByIdUseCase;
@@ -86,7 +98,13 @@ function buildDependencies(mode: BackendMode): Dependencies {
   return {
     getCurrentUser: new GetCurrentUserUseCase(authRepository),
     observeCurrentUser: new ObserveCurrentUserUseCase(authRepository),
-    loginWithRole: new LoginWithRoleUseCase(authRepository),
+    signIn: new SignInUseCase(authRepository),
+    signUp: new SignUpUseCase(authRepository),
+    resetPassword: new ResetPasswordUseCase(authRepository),
+    setRecoverySession: new SetRecoverySessionUseCase(authRepository),
+    exchangeRecoveryCode: new ExchangeRecoveryCodeUseCase(authRepository),
+    updateFullName: new UpdateFullNameUseCase(authRepository),
+    updatePassword: new UpdatePasswordUseCase(authRepository),
     logout: new LogoutUseCase(authRepository),
     listProducts: new ListProductsUseCase(productRepository),
     getProductById: new GetProductByIdUseCase(productRepository),
@@ -127,6 +145,14 @@ class AppContainer {
 
   get useCases(): Dependencies {
     return this.dependencies;
+  }
+
+  startAuthRefresh(): void {
+    if (supabaseClient) void supabaseClient.auth.startAutoRefresh();
+  }
+
+  stopAuthRefresh(): void {
+    if (supabaseClient) void supabaseClient.auth.stopAutoRefresh();
   }
 
   setBackendMode(mode: BackendMode): void {

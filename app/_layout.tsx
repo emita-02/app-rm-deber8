@@ -10,7 +10,9 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
 
+import { container } from '@/di/container';
 import { colors } from '@/presentation/theme/colors';
 import { fontFamilies } from '@/presentation/theme/typography';
 
@@ -28,6 +30,24 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hide();
   }, [fontsLoaded, fontError]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const refreshAuth = (state: typeof AppState.currentState) => {
+      if (!state) return;
+      if (state === 'active') {
+        container.startAuthRefresh();
+      } else {
+        container.stopAuthRefresh();
+      }
+    };
+    refreshAuth(AppState.currentState);
+    const subscription = AppState.addEventListener('change', refreshAuth);
+    return () => {
+      subscription.remove();
+      container.stopAuthRefresh();
+    };
+  }, []);
 
   if (!fontsLoaded && !fontError) return null;
 

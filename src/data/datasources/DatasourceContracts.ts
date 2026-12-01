@@ -32,6 +32,7 @@ export interface InsertMessageInput {
 export interface ChatDatasource {
   selectConversations(userId: string, role: UserRole): Promise<DbRecord[]>;
   selectConversationById(id: string): Promise<DbRecord | null>;
+  selectProfileNames?(userIds: string[]): Promise<Record<string, string>>;
   subscribeConversations(
     userId: string,
     role: UserRole,

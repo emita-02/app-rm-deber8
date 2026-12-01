@@ -25,12 +25,12 @@ export const typography = {
   decorativeSubtitle: {
     fontFamily: fontFamilies.subtitle,
     fontSize: 16,
-    lineHeight: 22,
+    lineHeight: 70,
   },
   body: {
     fontFamily: fontFamilies.bodyRegular,
     fontSize: 15,
-    lineHeight: 21,
+    lineHeight: 25,
   },
   bodyStrong: {
     fontFamily: fontFamilies.bodySemiBold,

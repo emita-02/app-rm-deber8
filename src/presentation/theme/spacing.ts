@@ -1,3 +1,5 @@
+import { colors } from './colors';
+
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -17,14 +19,14 @@ export const radius = {
 
 export const shadows = {
   soft: {
-    shadowColor: '#2b1d22',
+    shadowColor: colors.textPrimary,
     shadowOpacity: 0.08,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 3,
   },
   raised: {
-    shadowColor: '#2b1d22',
+    shadowColor: colors.textPrimary,
     shadowOpacity: 0.16,
     shadowRadius: 22,
     shadowOffset: { width: 0, height: 10 },

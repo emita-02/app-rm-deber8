@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,253,248,0.12)',
+    backgroundColor: colors.surface,
   },
   productWrap: {
     marginTop: spacing.sm,

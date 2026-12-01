@@ -50,7 +50,7 @@ export function ScreenHeader({
           onPress={action.onPress}
           style={({ pressed }) => [
             styles.action,
-            { backgroundColor: dark ? 'rgba(255,253,248,0.12)' : colors.surface },
+            { backgroundColor: dark ? colors.accentBerry : colors.surface },
             pressed && styles.pressed,
           ]}
           accessibilityRole="button"

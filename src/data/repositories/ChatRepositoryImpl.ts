@@ -33,12 +33,33 @@ export class ChatRepositoryImpl implements ChatRealtimeRepository {
   }
 
   private async enrich(conversation: ChatConversation): Promise<ChatConversation> {
-    const products = await this.productsById();
-    return { ...conversation, product: products.get(conversation.productId) };
+    const [products, names] = await Promise.all([
+      this.productsById(),
+      this.profileNames([conversation.customerId, conversation.vendorId]),
+    ]);
+    return {
+      ...conversation,
+      customerName: conversation.customerName ?? names[conversation.customerId],
+      vendorName: conversation.vendorName ?? names[conversation.vendorId],
+      product: products.get(conversation.productId),
+    };
   }
 
-  private toConversation(row: DbRecord, products?: Map<string, Product>): ChatConversation {
-    return ConversationMapper.toDomain(row, products?.get(String(row.product_id)));
+  private profileNames(userIds: string[]): Promise<Record<string, string>> {
+    return this.datasource.selectProfileNames?.(userIds) ?? Promise.resolve({});
+  }
+
+  private toConversation(
+    row: DbRecord,
+    products?: Map<string, Product>,
+    names: Record<string, string> = {},
+  ): ChatConversation {
+    const conversation = ConversationMapper.toDomain(row, products?.get(String(row.product_id)));
+    return {
+      ...conversation,
+      customerName: conversation.customerName ?? names[conversation.customerId],
+      vendorName: conversation.vendorName ?? names[conversation.vendorId],
+    };
   }
 
   async listConversations(userId: string, role: UserRole): Promise<ChatConversation[]> {
@@ -46,8 +67,12 @@ export class ChatRepositoryImpl implements ChatRealtimeRepository {
       this.datasource.selectConversations(userId, role),
       this.productsById(),
     ]);
+    const conversations = rows.map((row) => ConversationMapper.toDomain(row));
+    const names = await this.profileNames(
+      conversations.flatMap((conversation) => [conversation.customerId, conversation.vendorId]),
+    );
     return rows
-      .map((row) => this.toConversation(row, products))
+      .map((row) => this.toConversation(row, products, names))
       .sort((a, b) =>
         String(b.lastMessageAt ?? b.createdAt ?? '').localeCompare(
           String(a.lastMessageAt ?? a.createdAt ?? ''),

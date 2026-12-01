@@ -6,6 +6,8 @@ export interface ChatConversation {
   customerId: string;
   vendorId: string;
   productId: string;
+  customerName?: string;
+  vendorName?: string;
   product?: Product;
   lastMessage?: string;
   lastMessageAt?: string;
