@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -24,7 +23,7 @@ export function ForgotPasswordScreen() {
     setBusy(true);
     setError(null);
     try {
-      const redirectTo = Linking.createURL('reset-password');
+      const redirectTo = 'regalosmagicos://auth/reset-password';
       await container.useCases.resetPassword.execute(email, redirectTo);
       setSent(true);
     } catch (caught) {

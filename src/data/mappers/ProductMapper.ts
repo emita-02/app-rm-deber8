@@ -12,6 +12,9 @@ export class ProductMapper {
       imageUrl: readString(row, ['image_url', 'imageUrl', 'image', 'photo_url']) || undefined,
       category: readString(row, ['category', 'categoria', 'type'], 'Regalos'),
       vendorId: readString(row, ['vendor_id', 'vendorId', 'seller_id', 'user_id']),
+      vendorName:
+        readString(row, ['vendor_name', 'seller_name', 'vendorName', 'vendor_full_name']) ||
+        undefined,
       isActive: readBoolean(row, ['is_active', 'active', 'available'], true),
       createdAt: readDate(row, ['created_at', 'createdAt']),
     };

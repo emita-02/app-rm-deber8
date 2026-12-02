@@ -37,7 +37,6 @@ export function ScreenHeader({
   return (
     <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
       <View style={styles.leading}>
-        {showBrand && <BrandMark size={42} />}
         <View style={styles.copy}>
           {eyebrow && <Text style={[styles.eyebrow, { color: secondary }]}>{eyebrow}</Text>}
           <Text style={[styles.title, { color: primary }]}>{title}</Text>
@@ -87,7 +86,7 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     ...typography.decorativeSubtitle,
-    fontSize: 13,
+    fontSize: 24,
     marginBottom: 2,
   },
   title: {

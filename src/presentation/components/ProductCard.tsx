@@ -37,11 +37,6 @@ export function ProductCard({ product, favorite, onPress, onFavorite }: ProductC
             <AppIcon name="gift" size={34} color={colors.accentBerry} />
           </View>
         )}
-        <View style={styles.category}>
-          <Text style={styles.categoryText} numberOfLines={1}>
-            {product.category}
-          </Text>
-        </View>
       </View>
 
       <View style={styles.content}>
@@ -77,14 +72,15 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    marginBottom: spacing.md,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.lg,
     ...shadows.soft,
   },
   pressed: {
     transform: [{ scale: 0.98 }],
   },
   imageArea: {
-    height: 148,
+    height: 300,
     backgroundColor: colors.blushSoft,
     overflow: 'hidden',
   },

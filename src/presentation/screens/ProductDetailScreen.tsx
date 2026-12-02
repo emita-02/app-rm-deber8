@@ -41,6 +41,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
   const openChat = async () => {
     if (!product || !user || busy) return;
+    console.log('[openChat] 1. inicio', { productId: product.id, vendorId: product.vendorId, userId: user.id });
     setBusy(true);
     setError(null);
     try {
@@ -49,10 +50,13 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
         vendorId: product.vendorId,
         productId: product.id,
       });
+      console.log('[openChat] 2. conversacion lista', conversation);
       router.navigate({ pathname: '/customer/chat/[id]', params: { id: conversation.id } });
     } catch (caught) {
+      console.log('[openChat] error', caught);
       setError(errorMessage(caught));
     } finally {
+      console.log('[openChat] 3. finally');
       setBusy(false);
     }
   };
@@ -112,11 +116,6 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
               size={42}
             />
           </View>
-
-          <View style={styles.categoryChip}>
-            <AppIcon name="sparkle" size={13} color={colors.accentBerry} />
-            <Text style={styles.categoryText}>{product.category}</Text>
-          </View>
         </View>
 
         <View style={styles.details}>
@@ -139,7 +138,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>La historia de este regalo</Text>
+            <Text style={styles.sectionTitle}>Descripción</Text>
             <Text style={styles.description}>{product.description}</Text>
           </View>
 
@@ -166,7 +165,9 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}>
         <Pressable
-          onPress={() => void openChat()}
+          onPress={() => {
+            void openChat().catch((caught) => setError(errorMessage(caught)));
+          }}
           disabled={busy}
           accessibilityRole="button"
           accessibilityLabel="Chatear sobre este regalo"

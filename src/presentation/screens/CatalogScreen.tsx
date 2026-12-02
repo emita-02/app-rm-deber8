@@ -27,7 +27,31 @@ import { colors } from '../theme/colors';
 import { radius, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
-const CATEGORIES = ['Todos', 'Desayunos', 'Sorpresas', 'Personalizados'];
+const CATEGORIES = ['Todos', 'Desayunos', 'Regalos', 'Detalles'];
+
+/** Minúsculas, sin espacios repetidos y sin tildes para comparar categorías. */
+function normalizeCategory(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Forma base para tolerar singular/plural ("Desayuno" / "Desayunos"). */
+function categoryKey(value: string): string {
+  const normalized = normalizeCategory(value);
+  return normalized.endsWith('s') && normalized.length > 3
+    ? normalized.slice(0, -1)
+    : normalized;
+}
+
+function matchesCategory(productCategory: string, selectedCategory: string): boolean {
+  const selected = normalizeCategory(selectedCategory);
+  if (!selected || selected === 'todo' || selected === 'todos') return true;
+  return categoryKey(productCategory) === categoryKey(selected);
+}
 
 export function CatalogScreen({ user }: { user: User }) {
   const router = useRouter();
@@ -41,12 +65,12 @@ export function CatalogScreen({ user }: { user: User }) {
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
     return products.filter((product) => {
-      const matchesCategory = category === 'Todos' || product.category === category;
+      const categoryMatches = matchesCategory(product.category, category);
       const matchesQuery =
         !query ||
         product.name.toLowerCase().includes(query) ||
         product.description.toLowerCase().includes(query);
-      return matchesCategory && matchesQuery;
+      return categoryMatches && matchesQuery;
     });
   }, [products, search, category]);
 
@@ -57,9 +81,8 @@ export function CatalogScreen({ user }: { user: User }) {
       <FlatList
         ref={listRef}
         data={filtered}
-        numColumns={2}
+        numColumns={1}
         keyExtractor={(item) => item.id}
-        columnWrapperStyle={styles.columnWrapper}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         refreshing={loading}
@@ -67,9 +90,8 @@ export function CatalogScreen({ user }: { user: User }) {
         ListHeaderComponent={
           <View>
             <ScreenHeader
-              eyebrow="Hola, querido cliente"
+              eyebrow="Regalos Mágicos"
               title={`Hola, ${firstName}`}
-              subtitle="Tu próxima sonrisa está aquí"
               action={{
                 icon: 'message-circle',
                 onPress: () => router.navigate('/customer/chats'),
@@ -84,19 +106,9 @@ export function CatalogScreen({ user }: { user: User }) {
             {error && <ErrorBanner message={error} />}
 
             <View style={styles.hero}>
-              <View style={styles.heroSparkles}>
-                <AppIcon name="sparkle" size={15} color={colors.accentPink} />
-                <AppIcon name="sparkles" size={22} color={colors.primaryTurquoise} />
-                <AppIcon name="wand-sparkles" size={15} color={colors.blushSoft} />
-              </View>
-              <Text style={styles.heroScript}>Cada regalo,</Text>
-              <Text style={styles.heroTitle}>una historia{'\n'}por contar.</Text>
-              <Pressable
-                onPress={() => listRef.current?.scrollToOffset({ offset: 330, animated: true })}
-                style={({ pressed }) => [styles.heroCta, pressed && styles.pressed]}>
-                <Text style={styles.heroCtaText}>Explorar la colección</Text>
-                <AppIcon name="arrow-right" size={16} color={colors.accentBerry} />
-              </Pressable>
+              <Text style={styles.heroScript}>Detalles hechos con cariño</Text>
+              <Text style={styles.heroTitle}>Elige un regalo y personalizalo con nosotros</Text>
+              <Text style={styles.heroCtaText}>Coordina colores y entrega por chat.</Text>
             </View>
 
             <View style={styles.searchBar}>
@@ -132,7 +144,7 @@ export function CatalogScreen({ user }: { user: User }) {
             </ScrollView>
 
             <View style={styles.sectionHeading}>
-              <Text style={styles.sectionTitle}>Selección mágica</Text>
+              <Text style={styles.sectionTitle}>Catálogo</Text>
               <Text style={styles.sectionCount}>{filtered.length} regalos</Text>
             </View>
           </View>
@@ -185,29 +197,30 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   hero: {
-    marginHorizontal: spacing.xl,
+    marginHorizontal: spacing.lg,
     marginTop: spacing.sm,
     marginBottom: spacing.lg,
-    padding: spacing.xl,
+    padding: spacing.md,
     borderRadius: radius.lg,
-    backgroundColor: colors.textPrimary,
+    backgroundColor: colors.blushSoft,
     overflow: 'hidden',
   },
   heroSparkles: {
-    flexDirection: 'row',
+    flexDirection: 'column',
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
   heroScript: {
     ...typography.decorativeSubtitle,
-    color: colors.accentPink,
-    fontSize: 19,
+    color: colors.accentBerry,
+    fontSize: 26,
   },
   heroTitle: {
     ...typography.brandTitle,
-    color: colors.surface,
-    marginTop: 4,
+    color: colors.textSecondary,
+    marginTop: 2,
     marginBottom: spacing.lg,
+    fontSize: 18
   },
   heroCta: {
     alignSelf: 'flex-start',

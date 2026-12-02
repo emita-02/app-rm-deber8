@@ -20,6 +20,8 @@ export interface InsertConversationInput {
   customerId: string;
   vendorId: string;
   productId: string;
+  /** Nombre del vendedor disponible en el producto; se usa si profiles no responde. */
+  vendorName?: string;
 }
 
 export interface InsertMessageInput {

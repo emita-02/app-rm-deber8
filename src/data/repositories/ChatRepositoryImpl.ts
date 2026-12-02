@@ -37,11 +37,16 @@ export class ChatRepositoryImpl implements ChatRealtimeRepository {
       this.productsById(),
       this.profileNames([conversation.customerId, conversation.vendorId]),
     ]);
+    const product = products.get(conversation.productId);
     return {
       ...conversation,
       customerName: conversation.customerName ?? names[conversation.customerId],
-      vendorName: conversation.vendorName ?? names[conversation.vendorId],
-      product: products.get(conversation.productId),
+      vendorName:
+        conversation.vendorName ??
+        names[conversation.vendorId] ??
+        product?.vendorName ??
+        'Regalos Mágicos',
+      product,
     };
   }
 
@@ -54,11 +59,16 @@ export class ChatRepositoryImpl implements ChatRealtimeRepository {
     products?: Map<string, Product>,
     names: Record<string, string> = {},
   ): ChatConversation {
-    const conversation = ConversationMapper.toDomain(row, products?.get(String(row.product_id)));
+    const product = products?.get(String(row.product_id));
+    const conversation = ConversationMapper.toDomain(row, product);
     return {
       ...conversation,
       customerName: conversation.customerName ?? names[conversation.customerId],
-      vendorName: conversation.vendorName ?? names[conversation.vendorId],
+      vendorName:
+        conversation.vendorName ??
+        names[conversation.vendorId] ??
+        product?.vendorName ??
+        'Regalos Mágicos',
     };
   }
 
@@ -103,13 +113,24 @@ export class ChatRepositoryImpl implements ChatRealtimeRepository {
   }
 
   async openConversation(input: OpenConversationInput): Promise<ChatConversation> {
+    console.log('[repo.openConversation] A. buscando existentes');
     const existing = await this.datasource.selectConversations(input.customerId, 'customer');
     const match = existing.find(
-      (row) => row.vendor_id === input.vendorId && row.product_id === input.productId,
+      (row) =>
+        String(row.vendor_id) === String(input.vendorId) &&
+        String(row.product_id) === String(input.productId),
     );
+    console.log('[repo.openConversation] B. match', match);
     if (match) return this.enrich(ConversationMapper.toDomain(match));
-
-    const row = await this.datasource.insertConversation(input);
+    console.log('[repo.openConversation] C. cargando productos');
+    const products = await this.productsById();
+    const product = products.get(String(input.productId));
+    console.log('[repo.openConversation] D. insertando conversacion');
+    const row = await this.datasource.insertConversation({
+      ...input,
+      vendorName: product?.vendorName,
+    });
+    console.log('[repo.openConversation] E. enriqueciendo fila', row);
     return this.enrich(ConversationMapper.toDomain(row));
   }
 

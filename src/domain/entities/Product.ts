@@ -6,6 +6,7 @@ export interface Product {
   imageUrl?: string;
   category: string;
   vendorId: string;
+  vendorName?: string;
   isActive: boolean;
   createdAt?: string;
 }

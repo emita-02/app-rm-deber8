@@ -22,6 +22,32 @@ export class AuthRepositoryImpl implements AuthRepository {
     this.notify();
   }
 
+  private async ensureProfile(session: Session): Promise<void> {
+    const client = requireSupabaseClient();
+    const { data: existing, error: selectError } = await client
+      .from('profiles')
+      .select('id')
+      .eq('id', session.user.id)
+      .maybeSingle();
+    throwIfError(selectError);
+
+    if (!existing) {
+      const metadata = session.user.user_metadata ?? {};
+      const fullName =
+        typeof metadata.full_name === 'string' && metadata.full_name.trim()
+          ? metadata.full_name.trim()
+          : (session.user.email?.split('@')[0] ?? 'Cliente');
+
+      const { error: insertError } = await client.from('profiles').insert({
+        id: session.user.id,
+        email: (session.user.email ?? '').toLowerCase(),
+        full_name: fullName,
+        role: 'customer',
+      });
+      throwIfError(insertError);
+    }
+  }
+
   private async profileFor(authUserId: string, authEmail?: string): Promise<User> {
     const { data, error } = await requireSupabaseClient()
       .from('profiles')
@@ -50,6 +76,7 @@ export class AuthRepositoryImpl implements AuthRepository {
       this.setCurrentUser(null);
       return;
     }
+    await this.ensureProfile(session);
     this.setCurrentUser(await this.profileFor(session.user.id, session.user.email));
   }
 
@@ -70,7 +97,12 @@ export class AuthRepositoryImpl implements AuthRepository {
             this.setCurrentUser(null);
             return;
           }
-          if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN' || event === 'USER_UPDATED' || event === 'PASSWORD_RECOVERY') {
+          if (
+            event === 'INITIAL_SESSION' ||
+            event === 'SIGNED_IN' ||
+            event === 'USER_UPDATED' ||
+            event === 'PASSWORD_RECOVERY'
+          ) {
             void this.updateFromSession(session).catch((error: unknown) => {
               console.error('No se pudo cargar el perfil de Supabase:', error);
               this.setCurrentUser(null);
@@ -98,6 +130,9 @@ export class AuthRepositoryImpl implements AuthRepository {
     });
     throwIfError(error);
     if (!data.user) throw new Error('Supabase no devolvió una cuenta autenticada.');
+    if (data.session) {
+      await this.ensureProfile(data.session);
+    }
     const user = await this.profileFor(data.user.id, data.user.email);
     this.setCurrentUser(user);
     return { ...user };
@@ -110,7 +145,7 @@ export class AuthRepositoryImpl implements AuthRepository {
       password: input.password,
       options: {
         data: { full_name: input.fullName.trim(), role: 'customer' },
-        emailRedirectTo: 'regalosmagicos://auth/callback'
+        emailRedirectTo: 'regalosmagicos://auth/callback',
       },
     });
     throwIfError(error);
@@ -121,22 +156,7 @@ export class AuthRepositoryImpl implements AuthRepository {
       return null;
     }
 
-    const { data: existingProfile, error: profileError } = await client
-      .from('profiles')
-      .select('id')
-      .eq('id', data.user.id)
-      .maybeSingle();
-    throwIfError(profileError);
-    if (!existingProfile) {
-      const { error: insertError } = await client.from('profiles').insert({
-        id: data.user.id,
-        email: input.email.trim().toLowerCase(),
-        full_name: input.fullName.trim(),
-        role: 'customer',
-      });
-      throwIfError(insertError);
-    }
-
+    await this.ensureProfile(data.session);
     const user = await this.profileFor(data.user.id, data.user.email);
     this.setCurrentUser(user);
     return { ...user };

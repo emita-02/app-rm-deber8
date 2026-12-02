@@ -1,7 +1,7 @@
 import type { Unsubscribe } from '@/domain/repositories/common';
 import type { DbRecord, FavoriteDatasource } from '../DatasourceContracts';
 import { requireSupabaseClient } from './supabaseClient';
-import { throwIfError, toRecords } from './query';
+import { throwIfError, toRecords, uniqueRealtimeTopic } from './query';
 
 /** Soporta esquemas con `user_id` o con `customer_id` sin tocar las capas superiores. */
 export class SupabaseFavoriteDatasource implements FavoriteDatasource {
@@ -32,8 +32,9 @@ export class SupabaseFavoriteDatasource implements FavoriteDatasource {
 
   subscribeFavorites(userId: string, listener: (rows: DbRecord[]) => void): Unsubscribe {
     const client = requireSupabaseClient();
-    const channel = client
-      .channel(`favorites:${userId}`)
+    const channel = client.channel(uniqueRealtimeTopic(`favorites:${userId}`));
+
+    channel
       .on(
         'postgres_changes',
         {

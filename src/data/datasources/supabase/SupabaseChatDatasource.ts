@@ -7,7 +7,7 @@ import type {
   InsertMessageInput,
 } from '../DatasourceContracts';
 import { requireSupabaseClient } from './supabaseClient';
-import { throwIfError, toRecords } from './query';
+import { throwIfError, toRecords, uniqueRealtimeTopic } from './query';
 
 function toRealtimeStatus(status: string): RealtimeStatus {
   if (status === 'SUBSCRIBED') return 'connected';
@@ -21,6 +21,17 @@ function ownerColumn(role: UserRole): 'customer_id' | 'vendor_id' {
 }
 
 /**
+ * ids de Supabase Auth / profiles. Evita consultar profiles con valores
+ * no UUID como "vendor-regalos-magicos".
+ */
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value.trim());
+}
+
+/**
  * Adaptador de Supabase Realtime. Si mañana se migra a Appwrite,
  * basta con crear otra clase que implemente `ChatDatasource`.
  */
@@ -29,7 +40,7 @@ export class SupabaseChatDatasource implements ChatDatasource {
     const { data, error } = await requireSupabaseClient()
       .from('chat_conversations')
       .select('*')
-      .eq(ownerColumn(role), userId);
+      .eq(ownerColumn(role), String(userId));
     throwIfError(error);
     return toRecords(data);
   }
@@ -45,7 +56,14 @@ export class SupabaseChatDatasource implements ChatDatasource {
   }
 
   async selectProfileNames(userIds: string[]): Promise<Record<string, string>> {
-    const ids = [...new Set(userIds.filter(Boolean))];
+    const ids = [
+      ...new Set(
+        userIds
+          .filter(isUuid)
+          .map((id) => id.trim())
+          .filter(Boolean),
+      ),
+    ];
     if (ids.length === 0) return {};
     const { data, error } = await requireSupabaseClient()
       .from('profiles')
@@ -59,6 +77,28 @@ export class SupabaseChatDatasource implements ChatDatasource {
     );
   }
 
+  private async findExistingConversation(input: InsertConversationInput): Promise<DbRecord | null> {
+    const { data, error } = await requireSupabaseClient()
+      .from('chat_conversations')
+      .select('*')
+      .eq('product_id', String(input.productId))
+      .eq('customer_id', String(input.customerId))
+      .eq('vendor_id', String(input.vendorId))
+      .maybeSingle();
+    throwIfError(error);
+    return (data as DbRecord | null) ?? null;
+  }
+
+  private async conversationNames(
+    input: InsertConversationInput,
+  ): Promise<Record<string, string>> {
+    try {
+      return await this.selectProfileNames([input.customerId, input.vendorId]);
+    } catch {
+      return {};
+    }
+  }
+
   subscribeConversations(
     userId: string,
     role: UserRole,
@@ -66,8 +106,9 @@ export class SupabaseChatDatasource implements ChatDatasource {
     onStatus?: (status: RealtimeStatus) => void,
   ): Unsubscribe {
     const client = requireSupabaseClient();
-    const channel = client
-      .channel(`conversations:${role}:${userId}`)
+    const channel = client.channel(uniqueRealtimeTopic(`conversations:${role}:${userId}`));
+
+    channel
       .on(
         'postgres_changes',
         {
@@ -90,15 +131,30 @@ export class SupabaseChatDatasource implements ChatDatasource {
   }
 
   async insertConversation(input: InsertConversationInput): Promise<DbRecord> {
+    const existing = await this.findExistingConversation(input);
+    if (existing) return existing;
+
+    const names = await this.conversationNames(input);
     const { data, error } = await requireSupabaseClient()
       .from('chat_conversations')
       .insert({
-        customer_id: input.customerId,
-        vendor_id: input.vendorId,
-        product_id: input.productId,
+        customer_id: String(input.customerId),
+        vendor_id: String(input.vendorId),
+        product_id: String(input.productId),
+        customer_name: names[String(input.customerId).trim()]?.trim() || 'Cliente',
+        vendor_name:
+          names[String(input.vendorId).trim()]?.trim() ||
+          input.vendorName?.trim() ||
+          'Regalos Mágicos',
       })
       .select('*')
       .single();
+
+    if (error?.code === '23505') {
+      const raced = await this.findExistingConversation(input);
+      if (raced) return raced;
+    }
+
     throwIfError(error);
     return (data as DbRecord | null) ?? {};
   }
@@ -118,8 +174,9 @@ export class SupabaseChatDatasource implements ChatDatasource {
     onStatus?: (status: RealtimeStatus) => void,
   ): Unsubscribe {
     const client = requireSupabaseClient();
-    const channel = client
-      .channel(`messages:${conversationId}`)
+    const channel = client.channel(uniqueRealtimeTopic(`messages:${conversationId}`));
+
+    channel
       .on(
         'postgres_changes',
         {

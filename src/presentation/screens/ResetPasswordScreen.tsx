@@ -34,30 +34,51 @@ export function ResetPasswordScreen() {
   const [completed, setCompleted] = useState(false);
 
   useEffect(() => {
-    if (!incomingUrl || processedUrl.current === incomingUrl) return;
-    processedUrl.current = incomingUrl;
-    void Promise.resolve().then(async () => {
-      const linkError =
-        urlParameter(incomingUrl, 'error_description') ?? urlParameter(incomingUrl, 'error');
-      if (linkError) {
-        setError(linkError);
-        return;
+    let active = true;
+
+    const handleUrl = async (urlToProcess: string | null) => {
+      if (!urlToProcess || processedUrl.current === urlToProcess) return;
+      processedUrl.current = urlToProcess;
+
+      try {
+        const linkError =
+          urlParameter(urlToProcess, 'error_description') ?? urlParameter(urlToProcess, 'error');
+        if (linkError) {
+          if (active) setError(linkError);
+          return;
+        }
+        const code = urlParameter(urlToProcess, 'code');
+        if (code) {
+          await container.useCases.exchangeRecoveryCode.execute(code);
+          if (active) setSessionReady(true);
+          return;
+        }
+        const accessToken = urlParameter(urlToProcess, 'access_token');
+        const refreshToken = urlParameter(urlToProcess, 'refresh_token');
+        if (!accessToken || !refreshToken) {
+          if (active) {
+            setError('El enlace no contiene una sesión válida. Solicita uno nuevo desde la pantalla de acceso.');
+          }
+          return;
+        }
+        await container.useCases.setRecoverySession.execute(accessToken, refreshToken);
+        if (active) setSessionReady(true);
+      } catch (caught: unknown) {
+        if (active) setError(errorMessage(caught));
       }
-      const code = urlParameter(incomingUrl, 'code');
-      if (code) {
-        await container.useCases.exchangeRecoveryCode.execute(code);
-        setSessionReady(true);
-        return;
-      }
-      const accessToken = urlParameter(incomingUrl, 'access_token');
-      const refreshToken = urlParameter(incomingUrl, 'refresh_token');
-      if (!accessToken || !refreshToken) {
-        setError('El enlace no contiene una sesión válida. Solicita uno nuevo desde la pantalla de acceso.');
-        return;
-      }
-      await container.useCases.setRecoverySession.execute(accessToken, refreshToken);
-      setSessionReady(true);
-    }).catch((caught: unknown) => setError(errorMessage(caught)));
+    };
+
+    if (incomingUrl) {
+      void handleUrl(incomingUrl);
+    } else {
+      void Linking.getInitialURL().then((initial) => {
+        if (active && initial) void handleUrl(initial);
+      });
+    }
+
+    return () => {
+      active = false;
+    };
   }, [incomingUrl]);
 
   const updatePassword = async () => {
